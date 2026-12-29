@@ -673,6 +673,15 @@ svg text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
     a.download="Rekap_Tukar_APD_"+mo+g+".csv"; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},500);
   });
 
+  /* ---------- form kiri ikut bergulir ----------
+     Form lebih tinggi dari layar: geser batas "sticky" sesuai arah gulir,
+     jadi bagian bawah (foto, Simpan) dan bagian atas form selalu terjangkau. */
+  { const col=document.querySelector(".formcol"), GAP=12; let top=GAP, lastY=window.scrollY;
+    const place=()=>{ const y=window.scrollY, min=Math.min(GAP, window.innerHeight-col.offsetHeight-GAP);
+      top=Math.max(min,Math.min(GAP,top-(y-lastY))); lastY=y; col.style.top=top+"px"; };
+    window.addEventListener("scroll",place,{passive:true}); window.addEventListener("resize",place);
+    if(window.ResizeObserver) new ResizeObserver(place).observe(col); place(); }
+
   /* ---------- mulai ---------- */
   renderAll();
   if(!CONFIGURED){
