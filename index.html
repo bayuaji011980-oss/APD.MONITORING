@@ -78,6 +78,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .shot .cam{font-family:var(--f-display);font-size:16px;font-weight:700;color:var(--fg);display:block}
 .shot .x{position:absolute;top:4px;right:4px;z-index:2;background:var(--fg);color:var(--bg);border:0;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:14px;line-height:1}
+.shotcol{display:grid;gap:6px;align-content:start;min-width:0}
+.shot.over{border-color:var(--accent);border-style:solid}
+.pastebtn{font:inherit;font-size:13px;font-weight:600;min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);color:var(--fg);cursor:pointer;padding:6px 8px}
+.pastebtn:hover{border-color:var(--accent)}
+.pastehint{font-size:12px;color:var(--muted);margin:-4px 0 0}
 .shot.req .cam::after{content:" *";color:var(--bad)}
 button{font:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;padding:9px 14px;font-weight:600;font-size:14px}
@@ -179,7 +184,7 @@ svg text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
     <div class="formcol">
       <section class="panel" aria-labelledby="fTitle">
         <h2 id="fTitle">Catat APD</h2>
-        <p class="hint">Pilih jenis catatan dan APD-nya, lalu tambahkan foto. Di HP, kotak foto bisa memotret langsung atau memilih dari galeri.</p>
+        <p class="hint">Pilih jenis catatan dan APD-nya, lalu tambahkan foto. Kotak foto bisa memotret langsung, memilih dari galeri, atau ditempel (copy-paste).</p>
         <form id="form" novalidate>
           <div class="fg">Jenis catatan
             <div class="seg" id="segMode"><label><input type="radio" name="mode" value="tukar" checked><span>Penukaran APD</span></label><label><input type="radio" name="mode" value="baru"><span>Serah terima pekerja baru</span></label></div>
@@ -215,9 +220,10 @@ svg text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
           <label class="f">Diserahkan oleh<input type="text" id="fOleh" list="olehList" autocomplete="off" placeholder="Petugas HSE / logistik"></label>
           <datalist id="olehList"></datalist>
           <div class="photos">
-            <label class="shot req" id="shotLama"><input type="file" accept="image/*" id="pLama" aria-label="Foto APD lama"><span><span class="cam">Foto lama</span><span id="lamaSub">APD rusak</span></span></label>
-            <label class="shot" id="shotBaru"><input type="file" accept="image/*" id="pBaru" aria-label="Foto serah terima APD baru"><span><span class="cam">Foto baru</span><span id="baruSub">serah terima</span></span></label>
+            <div class="shotcol" id="colLama"><label class="shot req" id="shotLama"><input type="file" accept="image/*" id="pLama" aria-label="Foto APD lama"><span><span class="cam">Foto lama</span><span id="lamaSub">APD rusak</span></span></label><button type="button" class="pastebtn" id="tLama">Tempel foto</button></div>
+            <div class="shotcol"><label class="shot" id="shotBaru"><input type="file" accept="image/*" id="pBaru" aria-label="Foto serah terima APD baru"><span><span class="cam">Foto baru</span><span id="baruSub">serah terima</span></span></label><button type="button" class="pastebtn" id="tBaru">Tempel foto</button></div>
           </div>
+          <p class="pastehint">Di laptop: salin foto (mis. dari WhatsApp), lalu tekan Ctrl+V di halaman ini. Foto masuk ke kotak yang masih kosong, atau ke kotak yang sedang ditunjuk mouse.</p>
           <label class="f">Catatan <span class="opt">(opsional)</span><textarea id="fCatatan" placeholder="mis. sol lepas saat kerja di area basah"></textarea></label>
           <label class="f" id="wrapPin" hidden>PIN pengisi<input type="password" id="fPin" inputmode="numeric" autocomplete="off" placeholder="PIN dari HSE"></label>
           <div id="fMsg" class="msg" hidden></div>
@@ -381,7 +387,7 @@ svg text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
     $("apdLbl").textContent = baru ? "APD yang diserahkan" : "APD yang ditukar";
     $("apdHintForm").hidden=!baru;
     $("wrapAlasan").hidden=baru;
-    $("shotLama").hidden=baru;
+    $("colLama").hidden=baru;
     $("shotBaru").classList.toggle("req",baru);
     $("baruSub").textContent = baru ? "pekerja menerima APD" : "serah terima";
     $("shotBaru").querySelector(".cam").textContent = baru ? "Foto serah terima" : "Foto baru";
@@ -422,17 +428,44 @@ svg text{font-family:var(--f-mono);font-size:10px;fill:var(--muted)}
       x.fillStyle="rgba(0,0,0,.6)"; x.fillRect(0,h-fs*1.8,tw,fs*1.8); x.fillStyle="#ffd34d"; x.fillText(stamp,fs*.6,h-fs*.55); }
     return c;
   }
+  const SHOTS={ lama:["pLama","shotLama","tLama"], baru:["pBaru","shotBaru","tBaru"] };
+  async function setPhoto(key,f){
+    const [inputId,boxId]=SHOTS[key], box=$(boxId);
+    try{ const im=await loadImg(f); photos[key]={im};
+      let img=box.querySelector("img"); if(!img){ img=document.createElement("img"); img.alt=""; box.appendChild(img);} img.src=im.src;
+      if(!box.querySelector(".x")){ const b=document.createElement("button"); b.type="button"; b.className="x"; b.textContent="×"; b.setAttribute("aria-label","Hapus foto");
+        b.addEventListener("click",ev=>{ev.preventDefault(); ev.stopPropagation(); clearShot(key,inputId,boxId);}); box.appendChild(b); }
+      $("fMsg").hidden=true;
+    }catch(e){ showMsg("err",e.message); }
+  }
   function bindShot(key,inputId,boxId){
     const inp=$(inputId), box=$(boxId);
-    inp.addEventListener("change",async()=>{
-      const f=inp.files&&inp.files[0]; if(!f) return;
-      try{ const im=await loadImg(f); photos[key]={im};
-        let img=box.querySelector("img"); if(!img){ img=document.createElement("img"); img.alt=""; box.appendChild(img);} img.src=im.src;
-        if(!box.querySelector(".x")){ const b=document.createElement("button"); b.type="button"; b.className="x"; b.textContent="×"; b.setAttribute("aria-label","Hapus foto");
-          b.addEventListener("click",ev=>{ev.preventDefault(); ev.stopPropagation(); clearShot(key,inputId,boxId);}); box.appendChild(b); }
-      }catch(e){ showMsg("err",e.message); }
+    inp.addEventListener("change",()=>{ const f=inp.files&&inp.files[0]; if(f) setPhoto(key,f); });
+    /* seret foto ke kotak */
+    box.addEventListener("dragover",e=>{ e.preventDefault(); box.classList.add("over"); });
+    box.addEventListener("dragleave",()=>box.classList.remove("over"));
+    box.addEventListener("drop",e=>{ e.preventDefault(); box.classList.remove("over"); const f=imgsOf(e.dataTransfer)[0];
+      if(f) setPhoto(key,f); else showMsg("err","Yang diseret bukan file foto."); });
+    /* tombol Tempel foto */
+    $(SHOTS[key][2]).addEventListener("click",async()=>{
+      if(!navigator.clipboard||!navigator.clipboard.read){ showMsg("err","Browser ini belum mendukung tombol Tempel. Pakai Ctrl+V atau ketuk kotak fotonya."); return; }
+      let items; try{ items=await navigator.clipboard.read(); }
+      catch(e){ showMsg("err","Izin membaca salinan ditolak. Pakai Ctrl+V, atau ketuk kotak fotonya."); return; }
+      for(const it of items){ const t=it.types.find(x=>x.startsWith("image/")); if(t){ setPhoto(key,await it.getType(t)); return; } }
+      showMsg("err","Belum ada foto yang disalin. Salin fotonya dulu, lalu tekan Tempel foto.");
     });
   }
+  const imgsOf=dt=> dt ? [...dt.files].filter(f=>f.type.startsWith("image/")) : [];
+  /* Ctrl+V di mana saja pada halaman; tempel teks biasa tidak terganggu */
+  document.addEventListener("paste",async e=>{
+    const fs=imgsOf(e.clipboardData); if(!fs.length || !$("lb").hidden || $("fSubmit").disabled) return;
+    e.preventDefault();
+    const keys=modeOf()==="baru"?["baru"]:["lama","baru"];
+    const hov=keys.find(k=>$(SHOTS[k][1]).matches(":hover"));
+    const target=[...(hov?[hov]:[]),...keys.filter(k=>k!==hov&&!photos[k])];
+    if(!target.length){ showMsg("err","Kotak foto sudah terisi. Hapus dulu (×), atau arahkan mouse ke kotak yang mau diganti lalu Ctrl+V."); return; }
+    for(let i=0;i<Math.min(fs.length,target.length);i++) await setPhoto(target[i],fs[i]);
+  });
   function clearShot(key,inputId,boxId){ photos[key]=null; $(inputId).value=""; $(boxId).querySelectorAll("img,.x").forEach(n=>n.remove()); }
   bindShot("lama","pLama","shotLama"); bindShot("baru","pBaru","shotBaru");
   function photoData(p,stamp){
